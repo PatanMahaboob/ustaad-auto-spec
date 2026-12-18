@@ -17,7 +17,7 @@ A staff dashboard for stock audits, job orders, billing with GST, customer recor
 This GitHub copy keeps its records in the browser of the computer it is opened on (nothing is sent anywhere), so:
 
 - always use it on the same computer and the same browser;
-- take a backup every day from the Today tab (`ustaad-backup-YYYY-MM-DD.json`, plus an Excel copy) and keep it on a pen drive;
+- take a backup every day from the Today tab: one Excel file, `ustaad-backup-YYYY-MM-DD.xlsx`, with a sheet each for stock, orders, billing, bill items, customers and vouchers; keep it on a pen drive;
 - clearing the browser's site data deletes the records, so restore from the latest backup if that happens.
 
 Automatic email updates through Gmail only work in the Claude version of the desk.

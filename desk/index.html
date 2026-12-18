@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>Ustaad Auto Spec studio desk</title>
-<meta name="claude:search" content="A back-office desk for a car detailing studio, under a calligraphic wordmark on a black and red layout. Staff count shelf stock and save audits, take job orders on a status board that messages customers by email, WhatsApp or SMS at each step, write bills with GST that use up stock, keep customer records, and issue next-visit discount vouchers with a copyable message. A backup box saves dated JSON and Excel files to the computer and restores them. Like a point-of-sale and garage management dashboard.">
+<meta name="claude:search" content="A back-office desk for a car detailing studio, under a calligraphic wordmark on a black and red layout. Staff count shelf stock and save audits, take job orders on a status board that messages customers by email, WhatsApp or SMS at each step, write bills with GST that use up stock, keep customer records, and issue next-visit discount vouchers with a copyable message. Vouchers carry a chosen expiry date or none, and a backup box saves one dated Excel workbook with a sheet per record type and restores from it. Like a point-of-sale and garage management dashboard.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -123,8 +123,8 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
   </div>
   <div class="card" id="bk" style="margin-top:34px">
     <div class="top" style="margin-bottom:10px"><div><h2 style="margin:0">Backup to this computer</h2><p id="bk-last"></p></div></div>
-    <p class="note">This copy keeps its records in this browser on this computer only, so take a backup every day. Each file is named with the day's date. Copy it to a pen drive or hard disk you keep at home. The Excel file opens without this dashboard.</p>
-    <div class="acts" style="margin-top:14px"><button class="btn red" type="button" id="bk-json"></button><button class="btn" type="button" id="bk-xlsx"></button><label class="btn" style="display:inline-flex;align-items:center;cursor:pointer">Restore from backup<input type="file" id="bk-file" accept=".json,application/json" hidden></label></div>
+    <p class="note">This copy keeps its records in this browser on this computer only, so take a backup every day. Each file is named with the day's date. Copy it to a pen drive or hard disk you keep at home. It is one Excel file with a sheet each for stock, orders, billing, bill items, customers and vouchers, and it opens without this dashboard. The same file restores everything.</p>
+    <div class="acts" style="margin-top:14px"><button class="btn red" type="button" id="bk-xlsx"></button><label class="btn" style="display:inline-flex;align-items:center;cursor:pointer">Restore from backup<input type="file" id="bk-file" accept=".xlsx,.json" hidden></label></div>
     <div id="bk-res" class="box" hidden style="margin-top:14px"></div>
   </div>
 </section>
@@ -215,7 +215,9 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
           <label>Voucher type<select id="bi-gt"><option value="pct">Percent off</option><option value="flat">Rupees off</option></select></label>
           <label>Value<input id="bi-gv" type="number" min="0" step="any" value="10"></label>
           <label>Valid for days<input id="bi-gd" type="number" min="1" value="90"></label>
+          <label>Expires on<input id="bi-gx" type="date"></label>
         </div>
+        <label class="ck"><input type="checkbox" id="bi-gn">No expiry date</label>
       </div>
       <div class="tot" id="bi-tot"></div>
       <div class="acts"><button class="btn red" type="submit">Save bill</button><button class="btn" type="button" id="bi-reset">Clear</button></div>
@@ -261,7 +263,8 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
         <label>Customer name<input id="vo-nm" required></label>
         <label>Voucher type<select id="vo-t"><option value="pct">Percent off</option><option value="flat">Rupees off</option></select></label>
         <label>Value<input id="vo-v" type="number" min="0" step="any" value="10" required></label>
-        <label>Valid till<input id="vo-till" type="date" required></label>
+        <label>Expires on<input id="vo-till" type="date"></label>
+        <label class="ck" style="align-self:end"><input type="checkbox" id="vo-nx">No expiry date</label>
       </div>
       <label>For<input id="vo-note" placeholder="Next car wash, birthday, referral"></label>
       <div class="acts"><button class="btn red" type="submit">Create voucher</button></div>
@@ -342,14 +345,15 @@ function autofill(ph, map) {
 }
 
 /* ---------- vouchers ---------- */
-const vStatus = v => v.status === 'Active' && v.till < today() ? 'Expired' : v.status;
+const vStatus = v => v.status === 'Active' && v.till && v.till < today() ? 'Expired' : v.status;
+const vTill = v => v.till ? 'valid till ' + fd(v.till) : 'no expiry date';
 const vOffer = v => v.type === 'pct' ? v.value + '% off' : rs(v.value) + ' off';
 function newCode() {
   const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c;
   do { c = 'UAS' + Array.from({length:5}, () => A[Math.floor(Math.random()*A.length)]).join(''); } while (all('vouchers').some(v => v.code === c));
   return c;
 }
-const vMsg = v => `Hi ${v.name}, thank you for choosing Ustaad Auto Spec. Your voucher ${v.code} gives you ${vOffer(v)} on your next visit${v.note ? ' (' + v.note + ')' : ''}. Valid till ${fd(v.till)}. Show this message at the counter.`;
+const vMsg = v => `Hi ${v.name}, thank you for choosing Ustaad Auto Spec. Your voucher ${v.code} gives you ${vOffer(v)} on your next visit${v.note ? ' (' + v.note + ')' : ''}, ${vTill(v)}. Show this message at the counter.`;
 
 /* ---------- views ---------- */
 const VIEWS = ['overview','stock','orders','billing','customers','vouchers'];
@@ -398,7 +402,7 @@ R.push(['figs', () => {
   $('ov-low').innerHTML = low.sort((a, b) => num(a.qty) - num(b.qty)).slice(0, 10).map(s =>
     `<div class="row"><div><b>${E(s.name)}</b><small>${E(s.cat)}</small></div><span class="tag red">${E(s.qty)} ${E(s.unit || '')} left</span></div>`).join('') || '<p class="empty">Nothing is at its reorder level.</p>';
   const soon = addDays(t, 15);
-  $('ov-vo').innerHTML = act.filter(v => v.till <= soon).sort((a, b) => a.till.localeCompare(b.till)).map(v =>
+  $('ov-vo').innerHTML = act.filter(v => v.till && v.till <= soon).sort((a, b) => a.till.localeCompare(b.till)).map(v =>
     `<div class="row"><div><b>${E(v.name)}</b><small>${E(v.code)}, ${E(vOffer(v))}</small></div><span class="tag amb">${E(fd(v.till))}</span></div>`).join('') || '<p class="empty">No voucher ends in the next 15 days.</p>';
 }]);
 
@@ -566,13 +570,20 @@ function checkVoucher() {
   if (!v) $('bi-vmsg').textContent = 'No voucher has this code.';
   else if (st !== 'Active') $('bi-vmsg').textContent = `This voucher is ${st.toLowerCase()}${v.usedBill ? ' on bill ' + v.usedBill : ''}.`;
   else if (digits(v.phone) && digits($('bi-ph').value) && digits(v.phone) !== digits($('bi-ph').value)) $('bi-vmsg').textContent = `This voucher belongs to ${v.name}, ${v.phone}.`;
-  else { applied = v.id; $('bi-vmsg').textContent = `Applied: ${vOffer(v)} for ${v.name}, valid till ${fd(v.till)}.`; }
+  else { applied = v.id; $('bi-vmsg').textContent = `Applied: ${vOffer(v)} for ${v.name}, ${vTill(v)}.`; }
   updTotals();
 }
 $('bi-vc').addEventListener('change', checkVoucher);
 $('bi-give').addEventListener('change', () => { $('bi-givebox').hidden = !$('bi-give').checked; snap(); });
+const gBase = () => $('bi-dt').value || today();
+const daysBetween = (a, b) => { const [y1,m1,d1] = a.split('-').map(Number), [y2,m2,d2] = b.split('-').map(Number); return Math.round((new Date(y2,m2-1,d2) - new Date(y1,m1-1,d1)) / 864e5); };
+$('bi-gd').addEventListener('input', () => { if (num($('bi-gd').value) > 0) $('bi-gx').value = addDays(gBase(), num($('bi-gd').value)); });
+$('bi-gx').addEventListener('input', () => { if ($('bi-gx').value) $('bi-gd').value = Math.max(1, daysBetween(gBase(), $('bi-gx').value)); });
+$('bi-dt').addEventListener('input', () => { if (num($('bi-gd').value) > 0) $('bi-gx').value = addDays(gBase(), num($('bi-gd').value)); });
+const noExp = (box, ids) => $(box).addEventListener('change', () => ids.forEach(i => $(i).disabled = $(box).checked));
+noExp('bi-gn', ['bi-gd','bi-gx']); noExp('vo-nx', ['vo-till']);
 function resetBill() {
-  $('bi-form').reset(); $('bi-order').value = ''; $('bi-dt').value = today(); $('bi-vmsg').textContent = ''; $('bi-givebox').hidden = false;
+  $('bi-form').reset(); $('bi-order').value = ''; $('bi-dt').value = today(); $('bi-gx').value = addDays(today(), 90); $('bi-gd').disabled = $('bi-gx').disabled = false; $('bi-vmsg').textContent = ''; $('bi-givebox').hidden = false;
   applied = null; lines = []; drawLines();
 }
 $('bi-reset').addEventListener('click', resetBill);
@@ -592,7 +603,7 @@ $('bi-form').addEventListener('submit', e => {
   if (applied) put('vouchers', applied, {...S.vouchers[applied], status:'Redeemed', usedOn:date, usedBill:no});
   if (bill.order && S.orders[bill.order]) put('orders', bill.order, {...S.orders[bill.order], billed:no});
   if ($('bi-give').checked && num($('bi-gv').value) > 0) {
-    const vid = uid(), v = {code:newCode(), cust, phone:f.phone, name:f.name, type:$('bi-gt').value, value:num($('bi-gv').value), till:addDays(date, Math.max(1, num($('bi-gd').value))), note:'next visit', status:'Active', issuedBill:no, created:Date.now()};
+    const vid = uid(), v = {code:newCode(), cust, phone:f.phone, name:f.name, type:$('bi-gt').value, value:num($('bi-gv').value), till:$('bi-gn').checked ? '' : ($('bi-gx').value || addDays(date, Math.max(1, num($('bi-gd').value)))), note:'next visit', status:'Active', issuedBill:no, created:Date.now()};
     put('vouchers', vid, v); bill.newVoucher = vid;
   }
   const bid = uid(); put('bills', bid, bill);
@@ -604,7 +615,7 @@ function billText(b) {
   return ['Ustaad Auto Spec', `Bill ${b.no}, ${fd(b.date)}`, `${b.name}, ${b.phone}`, (b.car || b.reg) ? `Car: ${[b.car, b.reg].filter(Boolean).join(', ')}` : null, '',
     ...b.lines.map(l => `${l.item} x ${l.qty}: ${rs(l.qty * l.rate)}`), '',
     `Subtotal: ${rs(b.sub)}`, b.disc ? `Discount${b.voucher ? ' (voucher ' + b.voucher + ')' : ''}: −${rs(b.disc)}` : null, `GST ${b.gstPct}%: ${rs(b.gst)}`, `Total: ${rs(b.total)}`, `Paid by: ${b.pay}`,
-    v ? `\nYour next-visit voucher ${v.code} gives you ${vOffer(v)}, valid till ${fd(v.till)}.` : null, '', 'Thank you for visiting Ustaad Auto Spec.'].filter(x => x !== null).join('\n');
+    v ? `\nYour next-visit voucher ${v.code} gives you ${vOffer(v)}, ${vTill(v)}.` : null, '', 'Thank you for visiting Ustaad Auto Spec.'].filter(x => x !== null).join('\n');
 }
 function viewBill(id) {
   const b = S.bills[id]; if (!b) return;
@@ -671,22 +682,35 @@ autofill('vo-ph', {name:'vo-nm'});
 $('vo-form').addEventListener('submit', e => {
   e.preventDefault();
   const f = {phone:$('vo-ph').value.trim(), name:$('vo-nm').value.trim()};
-  const v = {code:newCode(), cust:ensureCustomer(f), ...f, type:$('vo-t').value, value:num($('vo-v').value), till:$('vo-till').value, note:$('vo-note').value.trim(), status:'Active', created:Date.now()};
-  put('vouchers', uid(), v); $('vo-form').reset(); $('vo-till').value = addDays(today(), 90); $('vo-f').value = 'Active'; render();
+  if (!$('vo-nx').checked && !$('vo-till').value) { toast('Pick an expiry date, or tick No expiry date.'); return; }
+  const v = {code:newCode(), cust:ensureCustomer(f), ...f, type:$('vo-t').value, value:num($('vo-v').value), till:$('vo-nx').checked ? '' : $('vo-till').value, note:$('vo-note').value.trim(), status:'Active', created:Date.now()};
+  put('vouchers', uid(), v); $('vo-form').reset(); $('vo-till').disabled = false; $('vo-till').value = addDays(today(), 90); $('vo-f').value = 'Active'; render();
   toast(`Voucher ${v.code} created.`);
 });
 R.push(['vouchers', () => {
   const f = $('vo-f').value;
   const vs = all('vouchers').map(v => ({...v, st:vStatus(v)})).filter(v => f === 'All' || v.st === f).sort((a, b) => (b.created || 0) - (a.created || 0));
   $('vouchers').innerHTML = vs.map(v => `<div class="row" data-id="${E(v.id)}"><div><b>${E(v.code)}</b> <span class="tag${v.st === 'Active' ? ' ok' : v.st === 'Expired' ? ' red' : ''}">${E(v.st)}</span>
-    <small>${E(v.name)}, ${E(v.phone)}</small><small>${E(vOffer(v))}${v.note ? ', ' + E(v.note) : ''}. ${v.st === 'Redeemed' ? 'Used on bill ' + E(v.usedBill) : 'Valid till ' + E(fd(v.till))}</small></div>
-    <div class="acts">${v.st === 'Active' ? '<button class="btn sm red" data-a="copy" type="button">Copy message</button>' : ''}<button class="btn sm x" data-a="del" type="button">Delete</button></div></div>`).join('') || `<p class="empty">No ${f === 'All' ? '' : f.toLowerCase() + ' '}vouchers.</p>`;
+    <small>${E(v.name)}, ${E(v.phone)}</small><small>${E(vOffer(v))}${v.note ? ', ' + E(v.note) : ''}. ${v.st === 'Redeemed' ? 'Used on bill ' + E(v.usedBill) : v.till ? 'Expires on ' + E(fd(v.till)) : 'No expiry date'}</small>
+    <div class="vx" hidden><div class="two" style="margin-top:8px"><label>New expiry date<input type="date" class="vx-d" value="${E(v.till || addDays(today(), 30))}"></label><label class="ck" style="align-self:end"><input type="checkbox" class="vx-n"${v.till ? '' : ' checked'}>No expiry date</label></div>
+    <div class="acts" style="margin-top:8px"><button class="btn sm red" data-a="exps" type="button">Save expiry</button><button class="btn sm" data-a="expc" type="button">Cancel</button></div></div></div>
+    <div class="acts">${v.st === 'Active' ? '<button class="btn sm red" data-a="copy" type="button">Copy message</button>' : ''}${v.st !== 'Redeemed' ? `<button class="btn sm" data-a="exp" type="button">${v.st === 'Expired' ? 'Extend' : 'Change expiry'}</button>` : ''}<button class="btn sm x" data-a="del" type="button">Delete</button></div></div>`).join('') || `<p class="empty">No ${f === 'All' ? '' : f.toLowerCase() + ' '}vouchers.</p>`;
 }]);
 $('vo-f').addEventListener('input', () => R.find(r => r[0] === 'vouchers')[1]());
 $('vouchers').addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b) return;
   const id = b.closest('.row').dataset.id;
   if (b.dataset.a === 'copy') copy(vMsg(S.vouchers[id]));
+  const row = b.closest('.row'), vx = row.querySelector('.vx');
+  if (b.dataset.a === 'exp') { vx.hidden = false; vx.querySelector('.vx-d').focus(); }
+  if (b.dataset.a === 'expc') { vx.hidden = true; render(); }
+  if (b.dataset.a === 'exps') {
+    const none = vx.querySelector('.vx-n').checked, d = vx.querySelector('.vx-d').value;
+    if (!none && !d) { toast('Pick a date, or tick No expiry date.'); return; }
+    const v = S.vouchers[id]; vx.hidden = true; document.activeElement?.blur();
+    put('vouchers', id, {...v, till:none ? '' : d, status:'Active'});
+    toast(none ? 'Voucher ' + v.code + ' now has no expiry date.' : 'Voucher ' + v.code + ' now expires on ' + fd(d) + '.');
+  }
   if (b.dataset.a === 'del' && armed(b)) del('vouchers', id);
 });
 
@@ -705,7 +729,7 @@ function msgFor(o) {
     'Received': `Hi ${o.name}, we have received your ${car} at Ustaad Auto Spec for ${sv}.${o.due ? ' We plan to have it ready by ' + fd(o.due) + '.' : ''} We will message you as the work moves along.`,
     'In progress': `Hi ${o.name}, work has started on your ${car} at Ustaad Auto Spec: ${sv}.`,
     'Completed': `Hi ${o.name}, good news: the work on your ${car} is complete and it is ready to pick up from Ustaad Auto Spec.`,
-    'Delivered': `Hi ${o.name}, your ${car} has been delivered. Thank you for choosing Ustaad Auto Spec.${v ? ` Your voucher ${v.code} gives you ${vOffer(v)} on your next visit, valid till ${fd(v.till)}.` : ''} We hope to see you again.`
+    'Delivered': `Hi ${o.name}, your ${car} has been delivered. Thank you for choosing Ustaad Auto Spec.${v ? ` Your voucher ${v.code} gives you ${vOffer(v)} on your next visit, ${vTill(v)}.` : ''} We hope to see you again.`
   }[stOf(o)];
   return t + end;
 }
@@ -742,10 +766,9 @@ addEventListener('keydown', e => { if (e.key === 'Escape') $('np').hidden = true
 /* ---------- backup ---------- */
 let dl = null;
 const DATA_COLS = ['stock','orders','bills','customers','vouchers'];
-const bkName = ext => `ustaad-${ext === 'xlsx' ? 'records' : 'backup'}-${today()}.${ext}`;
+const bkName = ext => `ustaad-backup-${today()}.${ext}`;
 R.push(['bk', () => {
-  $('bk-json').textContent = 'Download backup (' + bkName('json') + ')';
-  $('bk-xlsx').textContent = 'Download Excel (' + bkName('xlsx') + ')';
+  $('bk-xlsx').textContent = 'Download backup (' + bkName('xlsx') + ')';
   const b = S.settings.backup, el = $('bk-last');
   el.textContent = b ? 'Last backup: ' + fd(b.date) + (b.date === today() ? ', today' : '') : 'No backup taken yet.';
   el.style.color = !b || b.date < addDays(today(), -6) ? '#ff8a8f' : '';
@@ -761,11 +784,6 @@ async function saveFile(filename, data) {
   catch (e) { toast(e?.code === 'declined' ? 'Download cancelled.' : 'The file was not saved: ' + (e?.message || e?.code)); return false; }
 }
 const doneBackup = () => put('settings', 'backup', {date:today(), at:Date.now()});
-$('bk-json').addEventListener('click', async () => {
-  const data = {}; DATA_COLS.forEach(c => data[c] = S[c]);
-  const file = JSON.stringify({app:'ustaad-studio-desk', version:1, date:today(), savedAt:new Date().toString(), data}, null, 1);
-  if (await saveFile(bkName('json'), file)) { doneBackup(); toast('Backup saved as ' + bkName('json') + '.'); }
-});
 function loadXLSX() {
   return window.XLSX ? Promise.resolve() : new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'js/xlsx.mini.min.js'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
 }
@@ -773,23 +791,37 @@ $('bk-xlsx').addEventListener('click', async () => {
   try { await loadXLSX(); } catch { toast('Could not load the Excel maker. Check the internet and try again.'); return; }
   const by = (c, k) => all(c).sort((a, b) => String(b[k] || '').localeCompare(String(a[k] || '')));
   const sheets = {
-    Bills: by('bills', 'no').map(b => ({'Bill no':b.no, Date:b.date, Customer:b.name, Phone:b.phone, Car:b.car, 'Reg no':b.reg, Items:(b.lines || []).map(l => `${l.item} x ${l.qty} @ ${l.rate}`).join('; '), Subtotal:b.sub, Discount:b.disc, Voucher:b.voucher, 'GST %':b.gstPct, GST:b.gst, Total:b.total, 'Paid by':b.pay})),
+    Stock: all('stock').sort((a, b) => (a.cat || '').localeCompare(b.cat || '') || a.name.localeCompare(b.name)).map(x => ({Product:x.name, Category:x.cat, 'In stock':x.qty, Unit:x.unit, 'Reorder at':x.re, 'Running low':num(x.qty) <= num(x.re) ? 'Yes' : '', 'Last counted':x.audited, 'Last difference':x.lastDiff})),
+    Orders: by('orders', 'date').map(o => ({Date:o.date, 'Promised by':o.due, Customer:o.name, Phone:o.phone, Email:o.email, Car:o.car, 'Reg no':o.reg, Services:(o.services || []).join(', '), Status:stOf(o), Bill:o.billed, Notes:o.notes})),
+    Billing: by('bills', 'no').map(b => ({'Bill no':b.no, Date:b.date, Customer:b.name, Phone:b.phone, Car:b.car, 'Reg no':b.reg, Items:(b.lines || []).map(l => `${l.item} x ${l.qty}`).join(', '), Subtotal:b.sub, Discount:b.disc, Voucher:b.voucher, 'GST %':b.gstPct, GST:b.gst, Total:b.total, 'Paid by':b.pay})),
+    'Bill items': by('bills', 'no').flatMap(b => (b.lines || []).map(l => ({'Bill no':b.no, Date:b.date, Customer:b.name, 'Service or product':l.item, Qty:l.qty, Rate:l.rate, Amount:Math.round(l.qty * l.rate * 100) / 100}))),
     Customers: all('customers').sort((a, b) => (a.name || '').localeCompare(b.name || '')).map(c => ({Name:c.name, Phone:c.phone, Email:c.email, Birthday:c.birthday, Car:c.car, 'Reg no':c.reg, Address:c.address, Notes:c.notes})),
-    Orders: by('orders', 'date').map(o => ({Date:o.date, 'Promised by':o.due, Customer:o.name, Phone:o.phone, Car:o.car, 'Reg no':o.reg, Services:(o.services || []).join(', '), Status:stOf(o), Bill:o.billed, Notes:o.notes})),
-    Stock: all('stock').sort((a, b) => (a.cat || '').localeCompare(b.cat || '') || a.name.localeCompare(b.name)).map(x => ({Product:x.name, Category:x.cat, 'In stock':x.qty, Unit:x.unit, 'Reorder at':x.re, 'Last counted':x.audited, 'Last difference':x.lastDiff})),
-    Vouchers: by('vouchers', 'created').map(v => ({Code:v.code, Customer:v.name, Phone:v.phone, Offer:vOffer(v), 'Valid till':v.till, Status:vStatus(v), 'Used on bill':v.usedBill, For:v.note}))
+    Vouchers: by('vouchers', 'created').map(v => ({Code:v.code, Customer:v.name, Phone:v.phone, Offer:vOffer(v), 'Expires on':v.till || 'No expiry', Status:vStatus(v), 'Used on bill':v.usedBill, For:v.note}))
   };
   const wb = XLSX.utils.book_new();
-  for (const [n, rows] of Object.entries(sheets)) XLSX.utils.book_append_sheet(wb, rows.length ? XLSX.utils.json_to_sheet(rows) : XLSX.utils.aoa_to_sheet([['No records yet']]), n);
+  for (const [n, rows] of Object.entries(sheets)) { const ws = rows.length ? XLSX.utils.json_to_sheet(rows) : XLSX.utils.aoa_to_sheet([['No records yet']]); ws['!cols'] = Object.keys(rows[0] || {a:1}).map(k => ({wch:Math.min(40, Math.max(10, k.length + 2, ...rows.map(r => String(r[k] ?? '').length + 1)))})); XLSX.utils.book_append_sheet(wb, ws, n); }
+  /* exact copy for Restore, hidden from view */
+  const data = {}; DATA_COLS.forEach(c => data[c] = S[c]);
+  const js = JSON.stringify({app:'ustaad-studio-desk', version:1, date:today(), data}), chunks = [['Do not edit this sheet. Restore from backup reads it.']];
+  for (let i = 0; i < js.length; i += 30000) chunks.push([js.slice(i, i + 30000)]);
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(chunks), 'Restore data');
+  wb.Workbook = {Sheets:wb.SheetNames.map(n => ({Hidden:n === 'Restore data' ? 1 : 0}))};
   const buf = XLSX.write(wb, {bookType:'xlsx', type:'array'});
-  if (await saveFile(bkName('xlsx'), new Blob([buf]))) { doneBackup(); toast('Excel saved as ' + bkName('xlsx') + '.'); }
+  if (await saveFile(bkName('xlsx'), new Blob([buf]))) { doneBackup(); toast('Backup saved as ' + bkName('xlsx') + '.'); }
 });
 let pendingRestore = null;
 $('bk-file').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  let j; try { j = JSON.parse(await f.text()); } catch { j = null; }
+  let j = null;
+  try {
+    if (/\.xlsx$/i.test(f.name)) {
+      await loadXLSX();
+      const wb = XLSX.read(await f.arrayBuffer(), {type:'array'}), ws = wb.Sheets['Restore data'];
+      if (ws) j = JSON.parse(XLSX.utils.sheet_to_json(ws, {header:1}).slice(1).map(r => r[0] || '').join(''));
+    } else j = JSON.parse(await f.text());
+  } catch { j = null; }
   const box = $('bk-res'); box.hidden = false;
-  if (!j || j.app !== 'ustaad-studio-desk' || !j.data) { box.textContent = 'This file is not a studio desk backup. Choose a file named like ustaad-backup-2026-12-18.json.'; pendingRestore = null; return; }
+  if (!j || j.app !== 'ustaad-studio-desk' || !j.data) { box.textContent = 'This file is not a studio desk backup. Choose a file named like ustaad-backup-2026-12-18.xlsx.'; pendingRestore = null; return; }
   pendingRestore = j;
   const n = DATA_COLS.map(c => `${Object.keys(j.data[c] || {}).length} ${c}`).join(', ');
   box.innerHTML = `<p style="margin:0 0 10px">Backup from <b>${E(fd(j.date))}</b>: ${E(n)}. Restoring puts every record in this file back as it was on that day. Records made after the backup stay.</p><div class="acts"><button class="btn red" type="button" id="bk-go">Restore this backup</button><button class="btn" type="button" id="bk-no">Cancel</button></div>`;
@@ -820,12 +852,12 @@ document.addEventListener('input', e => { if (e.target.closest('form')) snap(); 
 
 function start(d) {
   d = d || {};
-  $('or-dt').value = today(); $('bi-dt').value = today(); $('vo-till').value = addDays(today(), 90);
+  $('or-dt').value = today(); $('bi-dt').value = today(); $('vo-till').value = addDays(today(), 90); if (!$('bi-gx').value) $('bi-gx').value = addDays(today(), 90);
   if (d.f) for (const [id, v] of Object.entries(d.f)) { const el = $(id); if (el) el.type === 'checkbox' ? el.checked = v : el.value = v; }
   if (d.lines) lines = d.lines;
   if (d.counts) counts = d.counts;
   applied = d.applied || null; $('bi-vmsg').textContent = d.vmsg || '';
-  $('st-form').hidden = !d.stOpen; $('bi-givebox').hidden = !$('bi-give').checked;
+  $('st-form').hidden = !d.stOpen; $('bi-givebox').hidden = !$('bi-give').checked; $('bi-gd').disabled = $('bi-gx').disabled = $('bi-gn').checked; $('vo-till').disabled = $('vo-nx').checked;
   drawLines(); show(location.hash.slice(1)); render(); connect();
 }
 const sync = m => $('sync').textContent = m;
